@@ -45,8 +45,12 @@ def make_input_row(gender, age, height, weight, duration, heart_rate, body_temp)
 st.title("운동 칼로리 소모량 예측")
 st.write("운동 관련 정보를 입력하여 칼로리 소모량을 예측하거나 목표 달성 시간을 확인합니다.")
 
-# 기능 A와 기능 B를 서로 다른 탭으로 구분합니다.
-tab_a, tab_b = st.tabs(["기능 A: 칼로리 예측", "기능 B: 목표 달성 시간"])
+# 기능 A, 기능 B, 기능 C를 서로 다른 탭으로 구분합니다.
+tab_a, tab_b, tab_c = st.tabs([
+    "기능 A: 칼로리 예측",
+    "기능 B: 목표 달성 시간",
+    "기능 C: 운동 시간별 비교",
+])
 
 
 # ==========================================================
@@ -270,3 +274,129 @@ with tab_b:
                 value=f"약 {minimum_duration}분",
             )
             st.write(f"해당 시간의 예상 칼로리 소모량: **{calories_at_minimum:.2f} kcal**")
+
+
+# ==========================================================
+# 기능 C: 운동 시간 1~30분의 칼로리 소모량 비교
+# ==========================================================
+with tab_c:
+    st.subheader("운동 시간별 칼로리 소모량 비교")
+
+    left_column, right_column = st.columns(2)
+
+    with left_column:
+        gender_c = st.selectbox(
+            "성별",
+            options=["male", "female"],
+            key="gender_c",
+            help="male은 0, female은 1로 변환하여 모델에 입력합니다.",
+        )
+
+        age_c = st.number_input(
+            "나이 (세)",
+            min_value=20,
+            max_value=79,
+            value=30,
+            step=1,
+            key="age_c",
+        )
+
+        height_c = st.number_input(
+            "키 (cm)",
+            min_value=123.0,
+            max_value=222.0,
+            value=170.0,
+            step=0.1,
+            key="height_c",
+        )
+
+        weight_c = st.number_input(
+            "몸무게 (kg)",
+            min_value=36.0,
+            max_value=132.0,
+            value=70.0,
+            step=0.1,
+            key="weight_c",
+        )
+
+    with right_column:
+        heart_rate_c = st.number_input(
+            "심박수 (bpm)",
+            min_value=67.0,
+            max_value=128.0,
+            value=100.0,
+            step=1.0,
+            key="heart_rate_c",
+        )
+
+        body_temp_c = st.number_input(
+            "체온 (°C)",
+            min_value=37.1,
+            max_value=41.5,
+            value=39.5,
+            step=0.1,
+            key="body_temp_c",
+        )
+
+    st.caption("※ 심박수와 체온은 운동 시간 동안 일정하다고 가정한 모델의 추정치입니다.")
+
+    if st.button("운동 시간별 비교 보기", type="primary", use_container_width=True, key="compare_c"):
+        # 1분부터 30분까지의 운동 시간을 모두 예측 입력 데이터로 만듭니다.
+        duration_rows = []
+        for duration in range(1, 31):
+            duration_rows.append(
+                make_input_row(
+                    gender_c,
+                    age_c,
+                    height_c,
+                    weight_c,
+                    duration,
+                    heart_rate_c,
+                    body_temp_c,
+                )
+            )
+
+        input_data = pd.concat(duration_rows, ignore_index=True)
+
+        # 기존 모델을 이용해 운동 시간별 칼로리 소모량을 한 번에 예측합니다.
+        model = load_model()
+        predicted_calories = [
+            max(0.0, float(value))
+            for value in model.predict(input_data)
+        ]
+
+        # 선 그래프에 사용할 데이터프레임을 만듭니다.
+        # Duration은 X축, Calories는 Y축으로 사용합니다.
+        chart_data = pd.DataFrame({
+            "운동 시간(분)": list(range(1, 31)),
+            "예상 칼로리 소모량(kcal)": predicted_calories,
+        })
+
+        st.subheader("운동 시간과 예상 칼로리 소모량")
+        st.line_chart(
+            chart_data,
+            x="운동 시간(분)",
+            y="예상 칼로리 소모량(kcal)",
+            use_container_width=True,
+        )
+
+        # 10분, 20분, 30분의 예측값을 별도의 카드로 표시합니다.
+        metric_column_10, metric_column_20, metric_column_30 = st.columns(3)
+
+        with metric_column_10:
+            st.metric(
+                label="10분 운동",
+                value=f"{predicted_calories[9]:.2f} kcal",
+            )
+
+        with metric_column_20:
+            st.metric(
+                label="20분 운동",
+                value=f"{predicted_calories[19]:.2f} kcal",
+            )
+
+        with metric_column_30:
+            st.metric(
+                label="30분 운동",
+                value=f"{predicted_calories[29]:.2f} kcal",
+            )
